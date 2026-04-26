@@ -1,0 +1,77 @@
+-- Mikrotik Voucher Paymenku schema
+SET FOREIGN_KEY_CHECKS=0;
+
+CREATE TABLE IF NOT EXISTS packages (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(100) NOT NULL,
+  description VARCHAR(255) NULL,
+  price INT NOT NULL,
+  mikrotik_profile VARCHAR(100) NOT NULL,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS transactions (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  reference_id VARCHAR(50) NOT NULL UNIQUE,
+  package_id INT UNSIGNED NOT NULL,
+  customer_name VARCHAR(100) NOT NULL,
+  customer_email VARCHAR(100) NOT NULL,
+  customer_phone VARCHAR(20) NOT NULL,
+  amount INT NOT NULL,
+  channel_code VARCHAR(50) NOT NULL,
+  paymenku_trx_id VARCHAR(100) NULL,
+  pay_url TEXT NULL,
+  status ENUM('pending','paid','expired','failed','refunded') NOT NULL DEFAULT 'pending',
+  paid_at DATETIME NULL,
+  raw_callback JSON NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_trx_package FOREIGN KEY (package_id) REFERENCES packages(id),
+  INDEX idx_status (status),
+  INDEX idx_paymenku (paymenku_trx_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS vouchers (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  transaction_id INT UNSIGNED NOT NULL UNIQUE,
+  username VARCHAR(50) NOT NULL,
+  password VARCHAR(50) NOT NULL,
+  profile VARCHAR(100) NOT NULL,
+  comment VARCHAR(100) NOT NULL,
+  mikrotik_id VARCHAR(50) NULL,
+  pushed_to_mikrotik TINYINT(1) NOT NULL DEFAULT 0,
+  push_error TEXT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_voucher_trx FOREIGN KEY (transaction_id) REFERENCES transactions(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS admins (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(50) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  name VARCHAR(100) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS webhook_logs (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  reference_id VARCHAR(50) NULL,
+  paymenku_trx_id VARCHAR(100) NULL,
+  payload JSON NULL,
+  signature VARCHAR(255) NULL,
+  signature_valid TINYINT(1) NULL,
+  status_verified VARCHAR(20) NULL,
+  http_response_code INT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Settings: simple key-value store for voucher generator config & app settings.
+CREATE TABLE IF NOT EXISTS settings (
+  k VARCHAR(64) NOT NULL PRIMARY KEY,
+  v TEXT NOT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+SET FOREIGN_KEY_CHECKS=1;

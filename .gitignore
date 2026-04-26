@@ -1,0 +1,10 @@
+/.env
+/vendor/
+/node_modules/
+.DS_Store
+*.log
+/storage/cache/*
+!/storage/cache/.gitkeep
+.idea/
+.vscode/
+*.swp
